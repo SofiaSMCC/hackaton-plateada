@@ -29,6 +29,9 @@ const pool = new pg.Pool({
   password: DB_PASSWORD,
   port: Number(DB_PORT),
   idleTimeoutMillis: 30000,
+  ssl: {
+    rejectUnauthorized: false,
+  },
 });
 
 export const initDB = async (): Promise<void> => {
@@ -121,3 +124,11 @@ export const initDB = async (): Promise<void> => {
 };
 
 export default pool;
+pool.query("SELECT NOW()")
+  .then(res => {
+    console.log("✅ Conectado a PostgreSQL");
+    console.log("Hora del servidor:", res.rows[0]);
+  })
+  .catch(err => {
+    console.error("❌ Error conectando a la DB:", err);
+  });

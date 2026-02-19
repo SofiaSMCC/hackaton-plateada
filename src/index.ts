@@ -35,5 +35,17 @@ const start = async () => {
     process.exit(1);
   }
 };
+app.get('/tables', async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT table_name 
+      FROM information_schema.tables 
+      WHERE table_schema = 'public'
+    `);
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: 'Error obteniendo tablas' });
+  }
+});
 
 start();
