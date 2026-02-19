@@ -6,14 +6,14 @@ export class AuthController {
 
   static async register(req: Request, res: Response): Promise<void> {
     try {
-      const { nombre, correo, dni, contraseña } = req.body;
+      const { name, email, dni, password } = req.body;
 
-      if (!nombre || !correo || !dni || !contraseña) {
+      if (!name || !email || !dni || !password) {
         res.status(400).json({ message: 'Todos los campos son requeridos' });
         return;
       }
 
-      const resultado = await AuthService.register({ nombre, correo, dni, contraseña });
+      const resultado = await AuthService.register({ name, email, dni, password });
       res.status(201).json({ message: 'Usuario registrado exitosamente', ...resultado });
 
     } catch (error) {
@@ -23,14 +23,14 @@ export class AuthController {
 
   static async login(req: Request, res: Response): Promise<void> {
     try {
-      const { correo, contraseña } = req.body;
+      const { email, password } = req.body;
 
-      if (!correo || !contraseña) {
+      if (!email || !password) {
         res.status(400).json({ message: 'Correo y contraseña son requeridos' });
         return;
       }
 
-      const resultado = await AuthService.login(correo, contraseña);
+      const resultado = await AuthService.login(email, password);
       res.status(200).json({ message: 'Login exitoso', ...resultado });
 
     } catch (error) {
@@ -56,4 +56,23 @@ export class AuthController {
       res.status(404).json({ message: error instanceof Error ? error.message : 'Error al obtener perfil' });
     }
   }
+
+  static async loginByDni(req: Request, res: Response): Promise<void> {
+    try {
+      const { dni } = req.body;
+
+      if (!dni || String(dni).length !== 8) {
+        res.status(400).json({ message: 'El DNI debe tener 8 dígitos' });
+        return;
+      }
+
+      const resultado = await AuthService.loginByDni(dni);
+      res.status(200).json({ message: 'Login exitoso', ...resultado });
+
+    } catch (error) {
+      res.status(401).json({
+        message: error instanceof Error ? error.message : 'Error al iniciar sesión'
+      });
+    }
+}
 }

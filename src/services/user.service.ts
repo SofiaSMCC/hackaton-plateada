@@ -1,22 +1,31 @@
 import pool from '../config/database.js';
 import bcrypt from 'bcryptjs';
+import type { IUser } from '../types/index.js';
 
 export class UserService {
-
-  static async getAll() {
-    const result = await pool.query(
-      `SELECT id, nombre, correo, dni, created_at, updated_at
-       FROM users
-       ORDER BY created_at DESC`
-    );
-    return result.rows;
+  private static mapUser(row: any): Omit<IUser, 'password'> {
+    return {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      dni: row.dni,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    };
   }
 
-  static async getById(id: string) {
+  static async getAll(): Promise<Omit<IUser, 'password'>[]> {
     const result = await pool.query(
-      `SELECT id, nombre, correo, dni, created_at, updated_at
-       FROM users
-       WHERE id = $1`,
+      `SELECT id, name, email, dni, created_at, updated_at
+       FROM users ORDER BY created_at DESC`
+    );
+    return result.rows.map(this.mapUser);
+  }
+
+  static async getById(id: string): Promise<Omit<IUser, 'password'>> {
+    const result = await pool.query(
+      `SELECT id, name, email, dni, created_at, updated_at
+       FROM users WHERE id = $1`,
       [id]
     );
 
@@ -24,84 +33,75 @@ export class UserService {
       throw new Error('Usuario no encontrado');
     }
 
-    return result.rows[0];
+    return this.mapUser(result.rows[0]);
   }
 
-  static async update(id: string, datos: {
-    nombre?: string;
-    correo?: string;
-    dni?: string;
-    contraseña?: string;
-  }) {
+  static async update(
+    id: string,
+    data: {
+      name?: string;
+      email?: string;
+      dni?: string;
+      password?: string;
+    }
+  ): Promise<Omit<IUser, 'password'>> {
+
     await this.getById(id);
 
-    if (datos.correo) {
-      const correoExiste = await pool.query(
-        `SELECT id FROM users WHERE correo = $1 AND id != $2`,
-        [datos.correo, id]
+    if (data.email) {
+      const emailExists = await pool.query(
+        `SELECT id FROM users WHERE email = $1 AND id != $2`,
+        [data.email, id]
       );
-      if ((correoExiste.rowCount ?? 0) > 0) {
+      if ((emailExists.rowCount ?? 0) > 0) {
         throw new Error('El correo ya está en uso');
       }
     }
 
-    if (datos.dni) {
-      const dniExiste = await pool.query(
+    if (data.dni) {
+      const dniExists = await pool.query(
         `SELECT id FROM users WHERE dni = $1 AND id != $2`,
-        [datos.dni, id]
+        [data.dni, id]
       );
-      if ((dniExiste.rowCount ?? 0) > 0) {
+      if ((dniExists.rowCount ?? 0) > 0) {
         throw new Error('El DNI ya está en uso');
       }
     }
 
-    const campos: string[] = [];
-    const valores: unknown[] = [];
-    let contador = 1;
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    let counter = 1;
 
-    if (datos.nombre) {
-      campos.push(`nombre = $${contador++}`);
-      valores.push(datos.nombre);
-    }
-    if (datos.correo) {
-      campos.push(`correo = $${contador++}`);
-      valores.push(datos.correo);
-    }
-    if (datos.dni) {
-      campos.push(`dni = $${contador++}`);
-      valores.push(datos.dni);
-    }
-    if (datos.contraseña) {
+    if (data.name)  { fields.push(`name = $${counter++}`);  values.push(data.name); }
+    if (data.email) { fields.push(`email = $${counter++}`); values.push(data.email); }
+    if (data.dni)   { fields.push(`dni = $${counter++}`);   values.push(data.dni); }
+
+    if (data.password) {
       const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash(datos.contraseña, salt);
-      campos.push(`contrasena = $${contador++}`);
-      valores.push(hashedPassword);
+      const hashed = await bcrypt.hash(data.password, salt);
+      fields.push(`password = $${counter++}`);
+      values.push(hashed);
     }
 
-    if (campos.length === 0) {
-      throw new Error('No hay campos para actualizar');
-    }
+    if (fields.length === 0) throw new Error('No hay campos para actualizar');
 
-    valores.push(id);
+    fields.push(`updated_at = CURRENT_TIMESTAMP`);
+    values.push(id);
 
     const result = await pool.query(
-      `UPDATE users
-       SET ${campos.join(', ')}
-       WHERE id = $${contador}
-       RETURNING id, nombre, correo, dni, created_at, updated_at`,
-      valores
+      `UPDATE users SET ${fields.join(', ')}
+       WHERE id = $${counter}
+       RETURNING id, name, email, dni, created_at, updated_at`,
+      values
     );
 
-    return result.rows[0];
+    return this.mapUser(result.rows[0]);
   }
 
-  static async delete(id: string) {
+  static async delete(id: string): Promise<{ message: string }> {
     await this.getById(id);
 
-    await pool.query(
-      `DELETE FROM users WHERE id = $1`,
-      [id]
-    );
+    await pool.query(`DELETE FROM users WHERE id = $1`, [id]);
 
     return { message: 'Usuario eliminado correctamente' };
   }
