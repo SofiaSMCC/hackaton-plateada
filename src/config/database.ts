@@ -44,6 +44,15 @@ export const initUsersTable = async (): Promise<void> => {
       )
     `);
 
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS saved_flights (
+        id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        mongodb_id VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     console.log('Users table created successfully');
   } catch (error) {
     console.error('Error creating users table:', error);

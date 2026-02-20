@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import authRoutes from './routes/auth.routes.js';
 import userRoutes from './routes/user.routes.js';
 import pool, { initUsersTable } from './config/database.js';
+import flightRoutes from './routes/flight.routes.js';
 
 dotenv.config();
 
@@ -14,6 +15,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/flights', flightRoutes);
 
 app.get('/health', async (req, res) => {
   try {
