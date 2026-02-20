@@ -72,4 +72,23 @@ export class UserController {
       });
     }
   }
+
+  static async getFullProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const { dni } = req.params;
+
+      if (!dni || typeof dni !== 'string') {
+        res.status(400).json({ message: 'Invalid DNI' });
+        return;
+      }
+
+      const result = await UserService.getFullProfile(dni);
+      res.status(200).json(result);
+
+    } catch (error) {
+      res.status(404).json({
+        message: error instanceof Error ? error.message : 'Error fetching full profile'
+      });
+    }
+  }
 }

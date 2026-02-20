@@ -7,6 +7,7 @@ const router = Router();
 router.use(authMiddleware);
 
 router.get('/', UserController.getAll);    
+router.get('/full/:dni', UserController.getFullProfile);
 router.get('/:id', UserController.getById);   
 router.put('/:id', UserController.update);    
 router.delete('/:id', UserController.delete);   

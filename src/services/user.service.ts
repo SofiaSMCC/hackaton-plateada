@@ -1,6 +1,8 @@
 import pool from '../config/database.js';
 import bcrypt from 'bcryptjs';
 import type { IUser } from '../types/index.js';
+import { connectMongo } from '../config/mongodb.js';
+import { ObjectId } from 'mongodb';
 
 export class UserService {
   private static mapUser(row: any): Omit<IUser, 'password'> {
@@ -104,5 +106,62 @@ export class UserService {
     await pool.query(`DELETE FROM users WHERE id = $1`, [id]);
 
     return { message: 'Usuario eliminado correctamente' };
+  }
+
+  static async getFullProfile(dni: string) {
+    // 1. User info
+    const userResult = await pool.query(
+      `SELECT id, name, email, dni, created_at, updated_at FROM users WHERE dni = $1`,
+      [dni]
+    );
+
+    if ((userResult.rowCount ?? 0) === 0) {
+      throw new Error('User not found');
+    }
+
+    const user = userResult.rows[0];
+
+    // 2. Travel plans
+    const plansResult = await pool.query(
+      `SELECT id, name, created_at, updated_at FROM travel_plans
+      WHERE user_id = $1 ORDER BY created_at DESC`,
+      [user.id]
+    );
+
+    if (plansResult.rows.length === 0) {
+      return { user, plans: [], totalPlans: 0, totalFlights: 0 };
+    }
+
+    // 3. Flights per plan from MongoDB
+    const db = await connectMongo();
+
+    const plans = await Promise.all(
+      plansResult.rows.map(async (plan) => {
+        const flightsResult = await pool.query(
+          `SELECT mongodb_id, created_at FROM saved_flights WHERE travel_plan_id = $1`,
+          [plan.id]
+        );
+
+        if (flightsResult.rows.length === 0) {
+          return { ...plan, flights: [], totalFlights: 0 };
+        }
+
+        const mongoIds = flightsResult.rows.map(r => new ObjectId(r.mongodb_id));
+        const flights = await db.collection('flights')
+          .find({ _id: { $in: mongoIds } })
+          .toArray();
+
+        return { ...plan, flights, totalFlights: flights.length };
+      })
+    );
+
+    const totalFlights = plans.reduce((acc, p) => acc + p.totalFlights, 0);
+
+    return {
+      user,
+      totalPlans: plans.length,
+      totalFlights,
+      plans,
+    };
   }
 }

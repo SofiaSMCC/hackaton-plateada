@@ -45,11 +45,21 @@ export const initUsersTable = async (): Promise<void> => {
     `);
 
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS saved_flights (
+      CREATE TABLE IF NOT EXISTS travel_plans (
         id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        mongodb_id VARCHAR(255) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        name       VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS saved_flights (
+        id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        travel_plan_id UUID NOT NULL REFERENCES travel_plans(id) ON DELETE CASCADE,
+        mongodb_id     VARCHAR(255) NOT NULL,
+        created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
 
